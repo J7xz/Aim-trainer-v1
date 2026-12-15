@@ -60,9 +60,9 @@ test('ray misses body above its height', () => {
   expect(isOnTarget(EYE, aimDirection(0, 0), t)).toBe(false);
 });
 
-test('ray hits head sphere only within radius', () => {
-  const hit = { kind: 'head', position: new THREE.Vector3(0, 1.6, -10), radius: 0.11 };
-  const miss = { kind: 'head', position: new THREE.Vector3(0.2, 1.6, -10), radius: 0.11 };
+test('ray hits ball sphere only within radius', () => {
+  const hit = { kind: 'ball', position: new THREE.Vector3(0, 1.6, -10), radius: 0.11 };
+  const miss = { kind: 'ball', position: new THREE.Vector3(0.2, 1.6, -10), radius: 0.11 };
   expect(isOnTarget(EYE, aimDirection(0, 0), hit)).toBe(true);
   expect(isOnTarget(EYE, aimDirection(0, 0), miss)).toBe(false);
 });

@@ -54,8 +54,8 @@ export function createStrafeMotion(p, rng) {
 }
 
 /** Random wandering inside center ± halfExtent (axes with 0 extent stay fixed). */
-export function createWander({ speed, interval, center, halfExtent }, rng) {
-  const w = { position: center.clone(), update };
+export function createWander({ speed, interval, center, halfExtent, start }, rng) {
+  const w = { position: (start ?? center).clone(), update };
   const vel = new Vector3();
   let timer = 0;
 

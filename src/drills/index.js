@@ -14,10 +14,11 @@ export const DRILLS = [
 
 const FACTORIES = { strafe: createStrafeTrack, flick: createFlick, switch: createSwitch, micro: createMicro };
 
-export function createDrill(id, difficulty, rng) {
+/** Create a drill from a stage's params (see src/stages/stages.js). */
+export function createDrill(id, params, rng) {
   const make = FACTORIES[id];
   if (!make) throw new Error(`Unknown drill: ${id}`);
-  return make(difficulty, rng);
+  return make(params, rng);
 }
 
 export const drillName = (id) => DRILLS.find((d) => d.id === id)?.name ?? id;

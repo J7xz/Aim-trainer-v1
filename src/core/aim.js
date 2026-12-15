@@ -34,7 +34,7 @@ const _max = new Vector3();
 
 export function isOnTarget(origin, dir, target) {
   _ray.set(origin, dir);
-  if (target.kind === 'head') {
+  if (target.kind === 'ball') {
     _sphere.set(target.position, target.radius);
     return _ray.intersectsSphere(_sphere);
   }
