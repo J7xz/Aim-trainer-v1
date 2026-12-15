@@ -8,7 +8,7 @@ const ANCHOR_T = [0, 0.25, 0.6, 0.85, 1]; // gentle, easy, medium, hard, extreme
 const GOALS = {
   strafe: { from: [25, 50, 75], to: [40, 65, 85] },
   flick: { from: [3000, 6000, 9000], to: [6000, 10000, 14000] },
-  switch: { from: [12, 20, 28], to: [20, 30, 40] },
+  switch: { from: [12, 20, 28], to: [24, 40, 60] },
   micro: { from: [25, 50, 75], to: [40, 65, 85] },
 };
 
