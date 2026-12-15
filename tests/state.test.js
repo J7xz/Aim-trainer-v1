@@ -1,24 +1,25 @@
 import { test, expect } from 'vitest';
 import { reduce, INITIAL } from '../src/app/state.js';
 
-const st = (screen, o = {}) => ({ screen, drillId: 'strafe', warmup: false, ...o });
+const st = (screen, o = {}) => ({ screen, stage: 1, warmup: false, ...o });
 
 test('initial state is home', () => {
-  expect(INITIAL).toEqual({ screen: 'home', drillId: null, warmup: false });
+  expect(INITIAL).toEqual({ screen: 'home', stage: null, warmup: false });
 });
-test('startDrill goes to countdown with that drill', () => {
-  expect(reduce(INITIAL, { type: 'startDrill', drillId: 'flick' })).toEqual({ screen: 'countdown', drillId: 'flick', warmup: false });
+test('startStage goes to countdown with that stage', () => {
+  expect(reduce(INITIAL, { type: 'startStage', stage: 6 })).toEqual({ screen: 'countdown', stage: 6, warmup: false });
 });
-test('startWarmup starts at strafe in warm-up mode', () => {
-  expect(reduce(INITIAL, { type: 'startWarmup' })).toEqual({ screen: 'countdown', drillId: 'strafe', warmup: true });
+test('startStage from results goes to the new stage', () => {
+  expect(reduce(st('results', { stage: 3 }), { type: 'startStage', stage: 4 })).toEqual({ screen: 'countdown', stage: 4, warmup: false });
+});
+test('startWarmup carries its first stage in warm-up mode', () => {
+  expect(reduce(INITIAL, { type: 'startWarmup', stage: 5 })).toEqual({ screen: 'countdown', stage: 5, warmup: true });
 });
 test('countdownDone goes to drill', () => {
   expect(reduce(st('countdown'), { type: 'countdownDone' }).screen).toBe('drill');
 });
-test('lock lost during drill pauses', () => {
+test('lock lost during drill or countdown pauses', () => {
   expect(reduce(st('drill'), { type: 'lockLost' }).screen).toBe('paused');
-});
-test('lock lost during countdown pauses', () => {
   expect(reduce(st('countdown'), { type: 'lockLost' }).screen).toBe('paused');
 });
 test('lock lost on other screens is ignored', () => {
@@ -26,20 +27,18 @@ test('lock lost on other screens is ignored', () => {
     expect(reduce(st(s), { type: 'lockLost' }).screen).toBe(s);
   }
 });
-test('warm-up drill done goes to break, last break goes to summary', () => {
+test('warm-up drill done goes to break; breakDone moves on or ends', () => {
   expect(reduce(st('drill', { warmup: true }), { type: 'drillDone' }).screen).toBe('warmupBreak');
-  expect(reduce(st('warmupBreak', { warmup: true }), { type: 'breakDone', nextDrillId: 'flick' }))
-    .toEqual({ screen: 'countdown', drillId: 'flick', warmup: true });
-  expect(reduce(st('warmupBreak', { warmup: true }), { type: 'breakDone', nextDrillId: null }).screen).toBe('warmupSummary');
+  expect(reduce(st('warmupBreak', { warmup: true }), { type: 'breakDone', nextStage: 7 }))
+    .toEqual({ screen: 'countdown', stage: 7, warmup: true });
+  expect(reduce(st('warmupBreak', { warmup: true }), { type: 'breakDone', nextStage: null }).screen).toBe('warmupSummary');
 });
 test('normal drill done goes to results', () => {
   expect(reduce(st('drill'), { type: 'drillDone' }).screen).toBe('results');
 });
-test('resume goes through countdown, drill kept', () => {
-  expect(reduce(st('paused', { drillId: 'micro' }), { type: 'resume' })).toEqual({ screen: 'countdown', drillId: 'micro', warmup: false });
-});
-test('restart goes to countdown', () => {
-  expect(reduce(st('paused'), { type: 'restart' }).screen).toBe('countdown');
+test('resume and restart go through countdown, stage kept', () => {
+  expect(reduce(st('paused', { stage: 9 }), { type: 'resume' })).toEqual({ screen: 'countdown', stage: 9, warmup: false });
+  expect(reduce(st('paused', { stage: 9 }), { type: 'restart' }).screen).toBe('countdown');
 });
 test('quit from pause goes home and leaves warm-up', () => {
   expect(reduce(st('paused', { warmup: true }), { type: 'quit' })).toEqual(INITIAL);

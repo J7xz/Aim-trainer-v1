@@ -1,19 +1,24 @@
-export const WARMUP_ORDER = ['strafe', 'flick', 'switch', 'micro'];
+import { getStage } from '../stages/stages.js';
+
 export const BREAK_SECONDS = 3;
 
-export function createWarmup() {
+/** Runs the given stages in order (one per drill: Strafe, Flick, Switch, Micro). */
+export function createWarmup(stages) {
   const results = [];
   return {
-    current: () => WARMUP_ORDER[results.length] ?? null,
-    isFinished: () => results.length >= WARMUP_ORDER.length,
-    finish(result, best) {
-      if (results.length >= WARMUP_ORDER.length) throw new Error('Warm-up already finished');
+    current: () => stages[results.length] ?? null,
+    isFinished: () => results.length >= stages.length,
+    /** @param record the recordStageRun result for this run */
+    finish(result, record) {
+      if (results.length >= stages.length) throw new Error('Warm-up already finished');
+      const stage = stages[results.length];
       results.push({
-        drillId: WARMUP_ORDER[results.length],
+        stage,
+        drillId: getStage(stage).drillId,
         score: result.score,
         display: result.display,
-        best: best.best,
-        isNewBest: best.isNewBest,
+        stars: record.runStars ?? record.stars,
+        bestScore: record.bestScore,
       });
     },
     summary: () => results.map((r) => ({ ...r })),

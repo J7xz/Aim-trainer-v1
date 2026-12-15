@@ -1,15 +1,15 @@
-export const INITIAL = Object.freeze({ screen: 'home', drillId: null, warmup: false });
+export const INITIAL = Object.freeze({ screen: 'home', stage: null, warmup: false });
 
 /** Pure screen state machine. Unknown or inapplicable events return the same state object. */
 export function reduce(state, event) {
   const { screen } = state;
   switch (event.type) {
-    case 'startDrill':
+    case 'startStage':
       return screen === 'home' || screen === 'results'
-        ? { screen: 'countdown', drillId: event.drillId, warmup: false } : state;
+        ? { screen: 'countdown', stage: event.stage, warmup: false } : state;
     case 'startWarmup':
       return screen === 'home' || screen === 'warmupSummary'
-        ? { screen: 'countdown', drillId: 'strafe', warmup: true } : state;
+        ? { screen: 'countdown', stage: event.stage, warmup: true } : state;
     case 'countdownDone':
       return screen === 'countdown' ? { ...state, screen: 'drill' } : state;
     case 'lockLost':
@@ -23,8 +23,8 @@ export function reduce(state, event) {
       return screen === 'drill' ? { ...state, screen: state.warmup ? 'warmupBreak' : 'results' } : state;
     case 'breakDone':
       if (screen !== 'warmupBreak') return state;
-      return event.nextDrillId
-        ? { screen: 'countdown', drillId: event.nextDrillId, warmup: true }
+      return event.nextStage
+        ? { screen: 'countdown', stage: event.nextStage, warmup: true }
         : { ...state, screen: 'warmupSummary' };
     case 'openCalibration':
       return screen === 'home' ? { ...INITIAL, screen: 'calibration' } : state;

@@ -1,36 +1,34 @@
 import { test, expect } from 'vitest';
-import { createWarmup, WARMUP_ORDER, BREAK_SECONDS } from '../src/app/warmup.js';
+import { createWarmup, BREAK_SECONDS } from '../src/app/warmup.js';
 
-const res = (score) => ({ score, display: `${score}`, stats: {} });
+const res = (score) => ({ score, display: `${score}`, detail: '', stats: {} });
+const rec = (stars, bestScore) => ({ stars, runStars: stars, bestScore, isNewBest: false });
 
-test('order and break length', () => {
-  expect(WARMUP_ORDER).toEqual(['strafe', 'flick', 'switch', 'micro']);
-  expect(BREAK_SECONDS).toBe(3);
-});
+test('break length', () => { expect(BREAK_SECONDS).toBe(3); });
 
-test('starts at strafe and walks the order', () => {
-  const w = createWarmup();
-  expect(w.current()).toBe('strafe');
-  w.finish(res(1), { best: 1, isNewBest: true });
-  expect(w.current()).toBe('flick');
+test('walks the given stages in order', () => {
+  const w = createWarmup([1, 2, 3, 4]);
+  expect(w.current()).toBe(1);
+  w.finish(res(10), rec(1, 10));
+  expect(w.current()).toBe(2);
   expect(w.isFinished()).toBe(false);
 });
 
-test('finishes after four drills with a summary in order', () => {
-  const w = createWarmup();
-  [10, 20, 30, 40].forEach((s, i) => w.finish(res(s), { best: s + 5, isNewBest: i === 0 }));
+test('finishes after four stages with stars and drill in the summary', () => {
+  const w = createWarmup([5, 2, 3, 8]);
+  [10, 20, 30, 40].forEach((s, i) => w.finish(res(s), rec(i, s + 5)));
   expect(w.current()).toBe(null);
   expect(w.isFinished()).toBe(true);
   expect(w.summary()).toEqual([
-    { drillId: 'strafe', score: 10, display: '10', best: 15, isNewBest: true },
-    { drillId: 'flick', score: 20, display: '20', best: 25, isNewBest: false },
-    { drillId: 'switch', score: 30, display: '30', best: 35, isNewBest: false },
-    { drillId: 'micro', score: 40, display: '40', best: 45, isNewBest: false },
+    { stage: 5, drillId: 'strafe', score: 10, display: '10', stars: 0, bestScore: 15 },
+    { stage: 2, drillId: 'flick', score: 20, display: '20', stars: 1, bestScore: 25 },
+    { stage: 3, drillId: 'switch', score: 30, display: '30', stars: 2, bestScore: 35 },
+    { stage: 8, drillId: 'micro', score: 40, display: '40', stars: 3, bestScore: 45 },
   ]);
 });
 
 test('finish after finished throws', () => {
-  const w = createWarmup();
-  for (let i = 0; i < 4; i++) w.finish(res(i), { best: i, isNewBest: false });
-  expect(() => w.finish(res(9), { best: 9, isNewBest: true })).toThrow();
+  const w = createWarmup([1, 2, 3, 4]);
+  for (let i = 0; i < 4; i++) w.finish(res(i), rec(0, i));
+  expect(() => w.finish(res(9), rec(0, 9))).toThrow();
 });
