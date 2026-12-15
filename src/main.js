@@ -440,7 +440,7 @@ createLoop((dt) => {
   scene.update(dt);
   scene.render();
 
-  if (state.screen === 'drill' && glowOn() && guard.record(performance.now() - workStart, refreshMs)) {
+  if (state.screen === 'drill' && glowOn() && guard.record(performance.now() - workStart, refreshMs, dt * 1000)) {
     glowAutoOff = true;
     scene.setGlow(false);
     ui.showToast(ui.GLOW_NOTE, 7000);

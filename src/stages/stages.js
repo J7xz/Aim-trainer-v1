@@ -4,12 +4,14 @@ import { STAGE_COUNT, isUnlocked } from '../core/progress.js';
 export const DRILL_ORDER = ['strafe', 'flick', 'switch', 'micro'];
 const ANCHOR_T = [0, 0.25, 0.6, 0.85, 1]; // gentle, easy, medium, hard, extreme
 
-// Star goals at t = 0 and t = 1, interpolated linearly. Tuned against simulated players (tests/goals.test.js).
+// Star goals at t = 0 and t = 1, interpolated linearly. Tuned against simulated players (tests/goals.test.js):
+// 1★ stays below what a decent-but-sloppy player scores on every stage (so the chain never stalls), and
+// 3★ sits above that player from each drill's third stage on (so 3★ takes near-perfect aim).
 const GOALS = {
-  strafe: { from: [25, 50, 75], to: [40, 65, 85] },
-  flick: { from: [3000, 6000, 9000], to: [6000, 10000, 14000] },
-  switch: { from: [12, 20, 28], to: [24, 40, 60] },
-  micro: { from: [25, 50, 75], to: [40, 65, 85] },
+  strafe: { from: [25, 50, 92], to: [40, 65, 96] },
+  flick: { from: [3000, 8000, 16000], to: [6000, 12000, 20000] },
+  switch: { from: [12, 24, 40], to: [24, 45, 70] },
+  micro: { from: [12, 40, 86], to: [16, 55, 94] },
 };
 
 const lerp = (a, b, f) => a + (b - a) * f;

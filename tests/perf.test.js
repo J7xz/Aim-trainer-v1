@@ -45,3 +45,15 @@ test('slow means work above 75% of the frame budget', () => {
   for (let i = 0; i < 120; i++) tripped = g.record(13, 16.7) || tripped;
   expect(tripped).toBe(true);
 });
+
+test('a GPU-bound laptop trips the guard: low work time but frames arriving at under 2/3 of the refresh rate', () => {
+  const g = createPerfGuard();
+  let tripped = false;
+  for (let i = 0; i < 120; i++) tripped = g.record(1, 16.7, 33.4) || tripped;
+  expect(tripped).toBe(true);
+});
+
+test('frames on time with low work never trip, and gaps up to 1.5× refresh are fine', () => {
+  const g = createPerfGuard();
+  for (let i = 0; i < 500; i++) expect(g.record(1, 16.7, i % 2 ? 16.7 : 25)).toBe(false);
+});

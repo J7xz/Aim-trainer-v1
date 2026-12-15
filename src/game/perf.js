@@ -10,20 +10,22 @@ export function estimateRefreshMs(intervalsMs) {
 }
 
 /**
- * Watches per-frame work time. `record` returns true exactly once: the first time more than `slowShare`
- * of the last `windowFrames` frames used over `budgetShare` of the frame interval. Then false forever.
+ * Watches frames. A frame is slow when its CPU work used over `budgetShare` of the frame interval, or when it
+ * arrived more than `gapShare` × the interval after the previous one (the GPU or the browser can't keep up,
+ * which CPU timing alone doesn't see). `record` returns true exactly once: the first time more than
+ * `slowShare` of the last `windowFrames` frames were slow. Then false forever.
  */
-export function createPerfGuard({ windowFrames = 120, slowShare = 0.5, budgetShare = 0.75 } = {}) {
+export function createPerfGuard({ windowFrames = 120, slowShare = 0.5, budgetShare = 0.75, gapShare = 1.5 } = {}) {
   const slow = new Uint8Array(windowFrames);
   let count = 0;
   let slowCount = 0;
   let tripped = false;
   return {
-    record(workMs, refreshMs) {
+    record(workMs, refreshMs, gapMs = 0) {
       if (tripped) return false;
       const i = count % windowFrames;
       if (count >= windowFrames) slowCount -= slow[i];
-      slow[i] = workMs > budgetShare * refreshMs ? 1 : 0;
+      slow[i] = workMs > budgetShare * refreshMs || gapMs > gapShare * refreshMs ? 1 : 0;
       slowCount += slow[i];
       count++;
       if (count >= windowFrames && slowCount > slowShare * windowFrames) {
