@@ -1,19 +1,50 @@
+const LOCK_TIMEOUT_MS = 3000;
+
+/** Resolve once `el` holds the pointer lock; reject on pointerlockerror or timeout. */
+function waitForLock(el, doc) {
+  if (doc.pointerLockElement === el) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const done = (fn, arg) => {
+      clearTimeout(timer);
+      doc.removeEventListener('pointerlockchange', onChange);
+      doc.removeEventListener('pointerlockerror', onError);
+      fn(arg);
+    };
+    const onChange = () => { if (doc.pointerLockElement === el) done(resolve); };
+    const onError = () => done(reject, new Error('Pointer lock was refused'));
+    const timer = setTimeout(() => done(reject, new Error('Pointer lock timed out')), LOCK_TIMEOUT_MS);
+    doc.addEventListener('pointerlockchange', onChange);
+    doc.addEventListener('pointerlockerror', onError);
+  });
+}
+
 /**
  * Lock the pointer, asking for raw (unaccelerated) input first.
- * Resolves {raw:true} only when the browser confirms the unadjusted request.
+ * Resolves only once the lock is actually held: {raw:true} when the browser confirmed the
+ * unadjusted request, {raw:false} otherwise (e.g. Firefox, which returns no promise).
  */
-export async function requestLock(el) {
+export async function requestLock(el, doc = globalThis.document) {
+  let first;
   try {
-    const p = el.requestPointerLock({ unadjustedMovement: true });
-    if (p && typeof p.then === 'function') {
-      await p;
-      return { raw: true };
-    }
+    first = el.requestPointerLock({ unadjustedMovement: true });
   } catch {
-    // fall through to a plain lock
+    first = null; // options not accepted: fall through to a plain request
   }
-  const p2 = el.requestPointerLock();
-  if (p2 && typeof p2.then === 'function') await p2;
+  if (first && typeof first.then === 'function') {
+    try {
+      await first;
+      return { raw: true };
+    } catch {
+      // unsupported: fall through to a plain request
+    }
+  } else if (first === undefined) {
+    // No promise: the request is in flight and options were ignored. Don't request twice.
+    await waitForLock(el, doc);
+    return { raw: false };
+  }
+  const second = el.requestPointerLock();
+  if (second && typeof second.then === 'function') await second;
+  else await waitForLock(el, doc);
   return { raw: false };
 }
 

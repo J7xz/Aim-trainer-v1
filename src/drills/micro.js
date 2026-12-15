@@ -33,7 +33,7 @@ export function createMicro(difficulty, rng) {
   d.hud = () => `On target: ${pct(stats.onTime, stats.elapsed)}%`;
   d.result = () => {
     const score = pct(stats.onTime, stats.elapsed);
-    return { score, display: `${score}%`, stats: { ...stats } };
+    return { score, display: `${score}%`, detail: '', stats: { ...stats } };
   };
   return d;
 }

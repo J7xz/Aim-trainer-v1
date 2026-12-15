@@ -37,6 +37,6 @@ export function createSwitch(difficulty, rng) {
   /** 0..1 fill per target, for drawing the kill progress. */
   d.progress = () => slots.map((s) => Math.min(1, s.progress / p.killTime));
   d.hud = () => `Kills: ${stats.kills}`;
-  d.result = () => ({ score: stats.kills, display: `${stats.kills}`, stats: { ...stats } });
+  d.result = () => ({ score: stats.kills, display: `${stats.kills}`, detail: '', stats: { ...stats } });
   return d;
 }

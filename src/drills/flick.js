@@ -63,7 +63,8 @@ export function createFlick(difficulty, rng) {
 
   d.targets = () => [target];
   d.hud = () => `Score: ${score}`;
-  d.result = () => ({ score, display: `${score}`, stats: { ...stats } });
+  const detail = () => `${stats.hits} hit${stats.hits === 1 ? '' : 's'} · ${Math.round(stats.accuracy * 100)}% · ${stats.avgTime.toFixed(2)} s avg`;
+  d.result = () => ({ score, display: `${score}`, detail: detail(), stats: { ...stats } });
   spawn();
   return d;
 }

@@ -171,3 +171,17 @@ test('hud shows live score text', () => {
   play(d, 1, (dd) => aimAt(dd.targets()[0]));
   expect(d.hud()).toBe('On target: 100%');
 });
+
+test('flick: result includes hits, accuracy and average time-to-hit', () => {
+  const d = createDrill('flick', 'easy', createRng(1));
+  d.update(0.5, sky());
+  d.click(aimAt(d.targets()[0]));
+  d.click(sky());
+  expect(d.result().detail).toBe('1 hit · 50% · 0.50 s avg');
+  d.click(aimAt(d.targets()[0]));
+  expect(d.result().detail).toBe('2 hits · 67% · 0.25 s avg');
+});
+
+test('other drills have no detail line', () => {
+  expect(createDrill('strafe', 'easy', createRng(1)).result().detail).toBe('');
+});

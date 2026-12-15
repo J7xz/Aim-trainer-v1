@@ -174,6 +174,7 @@ function render() {
     ui.renderResults(root, {
       title: `${drillName(last.drillId)} · ${diffLabel(settings.difficulty)}`,
       display: last.result.display,
+      detail: last.result.detail,
       bestDisplay: fmt(last.drillId, last.best.best),
       isNewBest: last.best.isNewBest,
       hint: hintFor(last.drillId, last.result.stats),
@@ -188,6 +189,7 @@ function render() {
     breakView = ui.renderBreak(root, {
       title: `${drillName(last.drillId)} · ${diffLabel(settings.difficulty)}`,
       display: last.result.display,
+      detail: last.result.detail,
       isNewBest: last.best.isNewBest,
       hint: hintFor(last.drillId, last.result.stats),
       nextName: next ? drillName(next) : null,

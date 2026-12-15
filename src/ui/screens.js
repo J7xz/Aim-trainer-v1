@@ -90,6 +90,7 @@ export function renderResults(root, d, on) {
   mount(root, h('div', { class: 'panel' },
     h('p', { class: 'muted' }, d.title),
     h('div', { class: 'big' }, d.display),
+    d.detail && h('p', { class: 'muted' }, d.detail),
     h('p', { class: d.isNewBest ? 'best new' : 'best' }, d.isNewBest ? 'New best!' : `Best: ${d.bestDisplay}`),
     h('p', { class: 'hint' }, d.hint),
     h('div', { class: 'row' },
@@ -103,6 +104,7 @@ export function renderBreak(root, d) {
   mount(root, h('div', { class: 'panel' },
     h('p', { class: 'muted' }, d.title),
     h('div', { class: 'big' }, d.display),
+    d.detail && h('p', { class: 'muted' }, d.detail),
     d.isNewBest && h('p', { class: 'best new' }, 'New best!'),
     h('p', { class: 'hint' }, d.hint),
     d.nextName ? h('p', {}, `Next: ${d.nextName} in `, n, '…') : h('p', {}, 'Finishing up…')));
