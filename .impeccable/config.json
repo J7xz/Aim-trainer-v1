@@ -1,0 +1,26 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          ".superpowers/brainstorm/1743-1797340824/content/visual-style.html"
+        ],
+        "createdAt": "2026-12-15T13:21:11.036Z",
+        "reason": "Claude: option B mockup deliberately shows a neon game look the player is choosing between; throwaway brainstorm screen"
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          ".superpowers/brainstorm/1743-1797340824/content/target-shape.html"
+        ],
+        "createdAt": "2026-12-15T13:22:47.448Z",
+        "reason": "user chose B's glowing targets in chat; mockup shows that look"
+      }
+    ]
+  }
+}

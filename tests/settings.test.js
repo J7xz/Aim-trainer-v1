@@ -3,7 +3,7 @@ import { loadSettings, saveSettings, activeSensitivity, DEFAULT_SENS } from '../
 import { safeStorage } from '../src/core/storage.js';
 import { fakeStorage } from './helpers.js';
 
-const DEFAULTS = { sensRaw: null, sensNonRaw: null, fovH: 90, difficulty: 'easy', calibrationOffered: false, rawTipShown: false };
+const DEFAULTS = { sensRaw: null, sensNonRaw: null, fovH: 90, calibrationOffered: false, rawTipShown: false, glow: true, volume: 0.6, muted: false, trackTick: true };
 
 test('defaults when nothing saved', () => {
   expect(loadSettings(fakeStorage())).toEqual(DEFAULTS);
@@ -14,16 +14,16 @@ test('corrupt JSON falls back to defaults', () => {
 });
 
 test('invalid field values fall back individually', () => {
-  const s = fakeStorage({ 'lat.settings': JSON.stringify({ difficulty: 'insane', fovH: 100, sensRaw: -2 }) });
+  const s = fakeStorage({ 'lat.settings': JSON.stringify({ glow: 'yes', fovH: 100, sensRaw: -2 }) });
   const r = loadSettings(s);
-  expect(r.difficulty).toBe('easy');
+  expect(r.glow).toBe(true);
   expect(r.fovH).toBe(100);
   expect(r.sensRaw).toBe(null);
 });
 
 test('save then load round-trips', () => {
   const s = fakeStorage();
-  const settings = { sensRaw: 0.031, sensNonRaw: null, fovH: 103, difficulty: 'hard', calibrationOffered: true, rawTipShown: true };
+  const settings = { sensRaw: 0.031, sensNonRaw: null, fovH: 103, calibrationOffered: true, rawTipShown: true, glow: false, volume: 0.25, muted: true, trackTick: false };
   saveSettings(s, settings);
   expect(loadSettings(s)).toEqual(settings);
 });
@@ -56,4 +56,16 @@ test('safeStorage falls back to memory when localStorage is missing', () => {
   const s = safeStorage();
   s.setItem('a', '2');
   expect(s.getItem('a')).toBe('2');
+});
+
+test('v1 settings migrate: sensitivity/FOV/flags kept, difficulty dropped, new defaults', () => {
+  const s = fakeStorage({ 'lat.settings': JSON.stringify({ sensRaw: 0.04, fovH: 103, difficulty: 'hard', calibrationOffered: true }) });
+  const r = loadSettings(s);
+  expect(r).toMatchObject({ sensRaw: 0.04, fovH: 103, calibrationOffered: true, glow: true, volume: 0.6, muted: false, trackTick: true });
+  expect('difficulty' in r).toBe(false);
+});
+
+test('volume out of range falls back to 0.6', () => {
+  expect(loadSettings(fakeStorage({ 'lat.settings': JSON.stringify({ volume: 3 }) })).volume).toBe(0.6);
+  expect(loadSettings(fakeStorage({ 'lat.settings': JSON.stringify({ volume: 0 }) })).volume).toBe(0);
 });

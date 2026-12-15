@@ -2,7 +2,6 @@ import { readJson, writeJson } from './storage.js';
 
 const KEY = 'lat.settings';
 export const DEFAULT_SENS = 0.05; // degrees of turn per mouse count
-const DIFFICULTIES = ['easy', 'medium', 'hard'];
 
 const isSens = (v) => typeof v === 'number' && Number.isFinite(v) && v > 0;
 
@@ -13,9 +12,12 @@ export function loadSettings(storage) {
     sensRaw: isSens(s.sensRaw) ? s.sensRaw : null,
     sensNonRaw: isSens(s.sensNonRaw) ? s.sensNonRaw : null,
     fovH: typeof s.fovH === 'number' && s.fovH >= 60 && s.fovH <= 130 ? s.fovH : 90,
-    difficulty: DIFFICULTIES.includes(s.difficulty) ? s.difficulty : 'easy',
     calibrationOffered: s.calibrationOffered === true,
     rawTipShown: s.rawTipShown === true,
+    glow: typeof s.glow === 'boolean' ? s.glow : true,
+    volume: typeof s.volume === 'number' && s.volume >= 0 && s.volume <= 1 ? s.volume : 0.6,
+    muted: s.muted === true,
+    trackTick: typeof s.trackTick === 'boolean' ? s.trackTick : true,
   };
 }
 
