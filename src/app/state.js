@@ -1,15 +1,23 @@
-export const INITIAL = Object.freeze({ screen: 'home', stage: null, warmup: false });
+export const INITIAL = Object.freeze({ screen: 'home', stage: null, warmup: false, kind: 'stage' });
 
-/** Pure screen state machine. Unknown or inapplicable events return the same state object. */
+const SPRAY_RUN = Object.freeze({ screen: 'countdown', stage: null, kind: 'spray' });
+
+/**
+ * Pure screen state machine. Unknown or inapplicable events return the same state object.
+ * `kind` is 'stage' for the 30-stage ladder and 'spray' for the spray warm-up and spray practice.
+ */
 export function reduce(state, event) {
   const { screen } = state;
   switch (event.type) {
     case 'startStage':
       return screen === 'home' || screen === 'results'
-        ? { screen: 'countdown', stage: event.stage, warmup: false } : state;
+        ? { screen: 'countdown', stage: event.stage, warmup: false, kind: 'stage' } : state;
     case 'startWarmup':
-      return screen === 'home' || screen === 'warmupSummary'
-        ? { screen: 'countdown', stage: event.stage, warmup: true } : state;
+      return screen === 'home' || screen === 'warmupSummary' ? { ...SPRAY_RUN, warmup: true } : state;
+    case 'startSpray':
+      return screen === 'home' || screen === 'sprayResults' ? { ...SPRAY_RUN, warmup: false } : state;
+    case 'retryReady':
+      return screen === 'warmupSummary' ? { ...SPRAY_RUN, warmup: true } : state;
     case 'countdownDone':
       return screen === 'countdown' ? { ...state, screen: 'drill' } : state;
     case 'lockLost':
@@ -20,18 +28,20 @@ export function reduce(state, event) {
     case 'quit':
       return screen === 'paused' ? INITIAL : state;
     case 'drillDone':
-      return screen === 'drill' ? { ...state, screen: state.warmup ? 'warmupBreak' : 'results' } : state;
+      if (screen !== 'drill') return state;
+      if (state.warmup) return { ...state, screen: 'warmupBreak' };
+      return { ...state, screen: state.kind === 'spray' ? 'sprayResults' : 'results' };
     case 'breakDone':
       if (screen !== 'warmupBreak') return state;
       return event.nextStage
-        ? { screen: 'countdown', stage: event.nextStage, warmup: true }
+        ? { ...state, screen: 'countdown', stage: typeof event.nextStage === 'number' ? event.nextStage : state.stage }
         : { ...state, screen: 'warmupSummary' };
     case 'openCalibration':
       return screen === 'home' ? { ...INITIAL, screen: 'calibration' } : state;
     case 'closeCalibration':
       return screen === 'calibration' ? INITIAL : state;
     case 'home':
-      return screen === 'results' || screen === 'warmupSummary' ? INITIAL : state;
+      return screen === 'results' || screen === 'warmupSummary' || screen === 'sprayResults' ? INITIAL : state;
     default:
       return state;
   }
