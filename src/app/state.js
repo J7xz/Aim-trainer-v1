@@ -46,3 +46,12 @@ export function reduce(state, event) {
       return state;
   }
 }
+
+/**
+ * What the fire button does on this screen: 'trigger' holds the spray gun's trigger (also during the
+ * countdown, so a press held through GO fires at once), 'click' shoots in a stage drill, null ignores it.
+ */
+export function fireAction(screen, kind) {
+  if (kind === 'spray') return screen === 'countdown' || screen === 'drill' ? 'trigger' : null;
+  return screen === 'drill' ? 'click' : null;
+}

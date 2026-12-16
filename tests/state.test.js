@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest';
-import { reduce, INITIAL } from '../src/app/state.js';
+import { reduce, INITIAL, fireAction } from '../src/app/state.js';
 
 const st = (screen, o = {}) => ({ screen, stage: 1, warmup: false, kind: 'stage', ...o });
 
@@ -76,4 +76,11 @@ test('retryReady from the summary runs one more warm-up round', () => {
   const sum = { screen: 'warmupSummary', stage: null, warmup: true, kind: 'spray' };
   expect(reduce(sum, { type: 'retryReady' })).toEqual({ screen: 'countdown', stage: null, warmup: true, kind: 'spray' });
   expect(reduce(INITIAL, { type: 'retryReady' })).toBe(INITIAL);
+});
+test('fire button: spray holds the trigger from the countdown on; stage drills only click in the drill', () => {
+  expect(fireAction('countdown', 'spray')).toBe('trigger');
+  expect(fireAction('drill', 'spray')).toBe('trigger');
+  expect(fireAction('drill', 'stage')).toBe('click');
+  expect(fireAction('countdown', 'stage')).toBe(null);
+  for (const s of ['home', 'paused', 'results', 'warmupBreak', 'warmupSummary', 'sprayResults']) expect(fireAction(s, 'spray')).toBe(null);
 });

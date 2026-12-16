@@ -12,7 +12,7 @@ import { createSprayWarmup, BREAK_SECONDS } from './app/sprayWarmup.js';
 import { createSprayDrill } from './spray/drill.js';
 import { ROUNDS, getRound } from './spray/rounds.js';
 import { loadSprayHistory, recordWarmup, verdict, recordPracticeBest } from './spray/history.js';
-import { reduce, INITIAL } from './app/state.js';
+import { reduce, INITIAL, fireAction } from './app/state.js';
 import { createScene } from './game/scene.js';
 import { createAudio } from './game/audio.js';
 import { estimateRefreshMs, createPerfGuard } from './game/perf.js';
@@ -118,8 +118,10 @@ onMouseMove((dx, dy) => {
 });
 
 canvas.addEventListener('mousedown', (e) => {
-  if (e.button === 0 && state.screen === 'drill' && isLocked()) {
-    if (isSpray()) { drill.setTrigger(true); return; }
+  if (e.button !== 0 || !isLocked() || !drill) return;
+  const action = fireAction(state.screen, isSpray() ? 'spray' : 'stage');
+  if (action === 'trigger') drill.setTrigger(true);
+  else if (action === 'click') {
     const radius = drill.id === 'flick' ? drill.targets()[0].radius : 0;
     drill.click(aim());
     handleEvents(radius);
