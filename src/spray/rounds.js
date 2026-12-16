@@ -15,7 +15,7 @@ export const ROUNDS = Object.freeze([
   { id: 'settle', name: 'Settle', recoil: 0, targets: 1, motion: motion(5, [2.0, 3.0], [1.2, 2.0], 0, 0, 0) },
   { id: 'spray1', name: 'Spray 1', recoil: 0.5, targets: 1, motion: motion(6, [2.5, 4.0], [0.7, 1.6], 0.10, 0.10, 0) },
   { id: 'spray2', name: 'Spray 2', recoil: 0.8, targets: 1, motion: SPRAY2 },
-  { id: 'spray3', name: 'Spray 3', recoil: 1, targets: 1, motion: motion(9, [3.5, 6.0], [0.25, 1.0], 0.15, 0.30, 0.15) },
+  { id: 'spray3', name: 'Spray 3', recoil: 1, targets: 1, motion: motion(9, [4.0, 6.5], [0.2, 0.8], 0.15, 0.35, 0.2) },
   { id: 'switch', name: 'Spray switch', recoil: 1, targets: 3, motion: { ...SPRAY2, halfWidth: 9 } },
 ]);
 

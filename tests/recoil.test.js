@@ -8,11 +8,11 @@ const fire = (r, shots) => { for (let i = 0; i < shots; i++) { r.kick(); r.updat
 test('each shot climbs by the strength times the scale', () => {
   const r = createRecoil('medium', 1, createRng(1));
   r.kick();
-  expect(r.offset.pitch).toBeCloseTo(0.16 * DEG, 9);
+  expect(r.offset.pitch).toBeCloseTo(0.32 * DEG, 9);
   const half = createRecoil('heavy', 0.5, createRng(1));
   half.kick();
-  expect(half.offset.pitch).toBeCloseTo(0.12 * DEG, 9);
-  expect(RECOIL_CLIMB_DEG).toEqual({ light: 0.10, medium: 0.16, heavy: 0.24 });
+  expect(half.offset.pitch).toBeCloseTo(0.225 * DEG, 9);
+  expect(RECOIL_CLIMB_DEG).toEqual({ light: 0.22, medium: 0.32, heavy: 0.45 });
 });
 
 test('climb plateaus after 28 continuous shots', () => {
@@ -20,7 +20,7 @@ test('climb plateaus after 28 continuous shots', () => {
   fire(r, 28);
   const at28 = r.offset.pitch;
   fire(r, 20);
-  expect(at28).toBeCloseTo(28 * 0.16 * DEG, 6);
+  expect(at28).toBeCloseTo(28 * 0.32 * DEG, 6);
   expect(r.offset.pitch).toBeCloseTo(at28, 9);
 });
 
@@ -42,7 +42,7 @@ test('recovers to zero within 0.3 s of release and restarts the plateau count', 
   expect(r.offset.pitch).toBe(0);
   expect(r.offset.yaw).toBe(0);
   r.kick();
-  expect(r.offset.pitch).toBeCloseTo(0.16 * DEG, 9);
+  expect(r.offset.pitch).toBeCloseTo(0.32 * DEG, 9);
 });
 
 test('scale 0 means no recoil', () => {

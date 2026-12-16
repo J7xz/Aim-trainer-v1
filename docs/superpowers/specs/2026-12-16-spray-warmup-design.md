@@ -117,6 +117,10 @@ The player asked for the spray rounds to be playable on their own too.
 - Starting values (tuned in testing): per shot, climb Light 0.10°, Medium 0.16°, Heavy 0.24°; sideways
   step up to ±0.10° with the sideways offset bounded to ±1.2°; the climb stops growing after 2 s of
   continuous fire (it plateaus, like most SMGs).
+- *Tuned in testing (2026-12-16):* climb raised to Light 0.22°, Medium 0.32°, Heavy 0.45° per shot. At the
+  starting values a player who never pulled down still scored 98% at Medium on body targets, so the warm-up
+  would not have trained the pull-down. Spray 3's movement was made more erratic (speed 4.0–6.5 m/s,
+  segments 0.2–0.8 s, double-back 0.35, jump 0.2) so a slower player clearly falls off by round 4.
 
 ### Target movement (new module; existing `createStrafeMotion` stays as is)
 

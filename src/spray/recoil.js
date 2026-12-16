@@ -3,7 +3,7 @@ import { randRange } from '../core/rng.js';
 const DEG = Math.PI / 180;
 
 /** Vertical climb per shot, in degrees, for each recoil strength setting. */
-export const RECOIL_CLIMB_DEG = Object.freeze({ light: 0.10, medium: 0.16, heavy: 0.24 });
+export const RECOIL_CLIMB_DEG = Object.freeze({ light: 0.22, medium: 0.32, heavy: 0.45 });
 const SIDE_STEP_DEG = 0.10; // max sideways step per shot
 const SIDE_MAX_DEG = 1.2; // the sideways offset never wanders further than this
 const PLATEAU_SHOTS = 28; // 2 s at 14 shots/s: the climb stops growing after this
