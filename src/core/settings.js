@@ -2,6 +2,7 @@ import { readJson, writeJson } from './storage.js';
 
 const KEY = 'lat.settings';
 export const DEFAULT_SENS = 0.05; // degrees of turn per mouse count
+const RECOIL_LEVELS = ['light', 'medium', 'heavy'];
 
 const isSens = (v) => typeof v === 'number' && Number.isFinite(v) && v > 0;
 
@@ -18,6 +19,7 @@ export function loadSettings(storage) {
     volume: typeof s.volume === 'number' && s.volume >= 0 && s.volume <= 1 ? s.volume : 0.6,
     muted: s.muted === true,
     trackTick: typeof s.trackTick === 'boolean' ? s.trackTick : true,
+    recoil: RECOIL_LEVELS.includes(s.recoil) ? s.recoil : 'medium',
   };
 }
 
