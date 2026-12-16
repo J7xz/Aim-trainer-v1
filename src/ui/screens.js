@@ -234,22 +234,6 @@ export function renderBreak(root, d) {
   return { set(v) { n.textContent = String(Math.max(1, Math.ceil(v))); } };
 }
 
-/** @param d {rows:[{stage, name, display, stars, bestDisplay}]} */
-export function renderSummary(root, d, on) {
-  mount(root, h('div', { class: 'panel' },
-    h('h2', {}, 'Warm-up done'),
-    h('table', { class: 'summary' },
-      h('tr', {}, h('th', {}, 'Stage'), h('th', {}, 'Score'), h('th', {}, 'Stars'), h('th', {}, 'Best')),
-      d.rows.map((r) => h('tr', {},
-        h('td', {}, `${r.stage} · ${r.name}`),
-        h('td', {}, r.display),
-        h('td', {}, stars(r.stars)),
-        h('td', {}, r.bestDisplay)))),
-    h('div', { class: 'row' },
-      h('button', { class: 'primary', onclick: on.again }, 'Again'),
-      h('button', { onclick: on.home }, 'Home'))));
-}
-
 /** @param d {rows:[{label, display, detail}], verdict:{kind, today, usual, count}} */
 export function renderSpraySummary(root, d, on) {
   const v = verdictText(d.verdict);

@@ -8,7 +8,10 @@ import { applyLook, aimDirection, countsToDegrees } from './core/aim.js';
 import { createDrill, DURATION, EYE, drillName } from './drills/index.js';
 import { hintFor } from './drills/hints.js';
 import { getStage, practiceStage, DRILL_ORDER } from './stages/stages.js';
-import { createWarmup, BREAK_SECONDS } from './app/warmup.js';
+import { createSprayWarmup, BREAK_SECONDS } from './app/sprayWarmup.js';
+import { createSprayDrill } from './spray/drill.js';
+import { ROUNDS, getRound } from './spray/rounds.js';
+import { loadSprayHistory, recordWarmup, verdict, recordPracticeBest } from './spray/history.js';
 import { reduce, INITIAL } from './app/state.js';
 import { createScene } from './game/scene.js';
 import { createAudio } from './game/audio.js';
@@ -39,6 +42,7 @@ const FLASH_TIME = 0.08;
 const PERCENT_DRILLS = new Set(['strafe', 'micro']);
 const fmt = (id, score) => (score == null ? '—' : PERCENT_DRILLS.has(id) ? `${score}%` : `${score}`);
 const stageTitle = (stage) => `Stage ${stage.n} · ${drillName(stage.drillId)}`;
+const HIT_SOUND_GAP = 0.1; // spray hits land 14 times a second: play the hit sound at most this often
 
 let state = INITIAL;
 let view = { yaw: 0, pitch: 0 };
@@ -46,6 +50,13 @@ let lockRaw = null; // unknown until the first lock
 let stage = null;
 let drill = null;
 let warmup = null;
+let spray = null; // { roundId, title } while a spray round is the current run
+let sprayBefore = null; // saved history when this warm-up started: the baseline for its verdicts
+let sprayStrength = 'medium'; // recoil strength the current warm-up runs at
+let sprayScores = []; // this warm-up's round scores, in order
+let sprayVerdict = null; // { kind, today, usual, count } shown on the summary
+let retrying = false; // the current round is a "one more?" ready check
+let hitSoundAt = -1;
 let hud = null;
 let countdownLeft = 0;
 let lastBeep = 0;
@@ -62,7 +73,16 @@ const guard = createPerfGuard();
 let glowAutoOff = false; // Glow switched off for smoothness this session; the saved setting is unchanged
 
 const sens = () => activeSensitivity(settings, lockRaw ?? true).value;
-const aim = () => ({ origin: EYE, dir: aimDirection(view.yaw, view.pitch) });
+const isSpray = () => drill?.id === 'spray';
+/** What the camera and the shots use: the player's view plus the recoil offset in spray rounds. */
+function effectiveView() {
+  if (!isSpray()) return view;
+  const r = drill.recoilOffset();
+  return { yaw: view.yaw + r.yaw, pitch: view.pitch + r.pitch };
+}
+const aim = () => { const v = effectiveView(); return { origin: EYE, dir: aimDirection(v.yaw, v.pitch) }; };
+const runTitle = () => (spray ? spray.title : stageTitle(stage));
+const releaseTrigger = () => drill?.setTrigger?.(false);
 const persist = () => saveSettings(storage, settings);
 const glowOn = () => settings.glow && !glowAutoOff;
 
@@ -99,12 +119,15 @@ onMouseMove((dx, dy) => {
 
 canvas.addEventListener('mousedown', (e) => {
   if (e.button === 0 && state.screen === 'drill' && isLocked()) {
+    if (isSpray()) { drill.setTrigger(true); return; }
     const radius = drill.id === 'flick' ? drill.targets()[0].radius : 0;
     drill.click(aim());
     handleEvents(radius);
   }
 });
 
+window.addEventListener('mouseup', (e) => { if (e.button === 0) releaseTrigger(); });
+window.addEventListener('blur', releaseTrigger);
 document.addEventListener('fullscreenchange', () => scene.resize());
 window.addEventListener('resize', () => scene.resize());
 
@@ -123,6 +146,17 @@ function handleEvents(hitRadius = 0) {
       ghosts.push({ target: { kind: 'body', position: feet, height: stage.params.height }, ttl: FLASH_TIME });
       scene.burst(ev.point, 20);
       audio.play('kill');
+    } else if (ev.type === 'shot') {
+      audio.play('shot');
+    } else if (ev.type === 'sprayHit') {
+      scene.flash(ev.index);
+      if (drill.elapsed - hitSoundAt >= HIT_SOUND_GAP || drill.elapsed < hitSoundAt) { hitSoundAt = drill.elapsed; audio.play('hit'); }
+    } else if (ev.type === 'sprayKill') {
+      ghosts.push({ target: { kind: 'body', position: new Vector3(ev.point.x, 0, ev.point.z), height: 1.8 }, ttl: FLASH_TIME });
+      scene.burst(ev.point, 20);
+      audio.play('kill');
+    } else if (ev.type === 'reload') {
+      audio.play('reload');
     } else if (ev.type === 'miss') {
       audio.play('miss');
       hud?.shake();
@@ -131,6 +165,7 @@ function handleEvents(hitRadius = 0) {
 }
 
 function extraText() {
+  if (isSpray()) return '';
   if (drill.id === 'flick') return drill.combo >= 2 ? `Combo ×${drill.combo}` : '';
   return drill.streak >= 1 ? `Streak ${drill.streak.toFixed(1)} s` : '';
 }
@@ -138,6 +173,7 @@ function extraText() {
 // ---------- flow ----------
 
 function newDrill(n) {
+  spray = null;
   stage = getStage(n);
   drill = createDrill(stage.drillId, stage.params, rng);
   view = { yaw: 0, pitch: 0 };
@@ -159,38 +195,97 @@ async function startStage(n) {
   dispatch({ type: 'startStage', stage: n });
 }
 
+function newSprayRound(roundId, title, strength = settings.recoil) {
+  spray = { roundId, title };
+  stage = null;
+  drill = createSprayDrill(roundId, strength, rng);
+  view = { yaw: 0, pitch: 0 };
+  ghosts = [];
+  tickAcc = 0;
+  hitSoundAt = -1;
+  startCountdown();
+}
+
+const warmupTitle = (step) => `Warm-up · ${step.label}`;
+
 async function startWarmup() {
   if (!(await lock())) return;
-  warmup = createWarmup(DRILL_ORDER.map((d) => practiceStage(d, progress)));
-  newDrill(warmup.current());
-  dispatch({ type: 'startWarmup', stage: warmup.current() });
+  warmup = createSprayWarmup();
+  sprayBefore = loadSprayHistory(storage);
+  sprayStrength = settings.recoil;
+  sprayScores = [];
+  sprayVerdict = null;
+  retrying = false;
+  newSprayRound(warmup.current().roundId, warmupTitle(warmup.current()), sprayStrength);
+  dispatch({ type: 'startWarmup' });
+}
+
+async function retryReady() {
+  if (!(await lock())) return;
+  warmup.startRetry();
+  retrying = true;
+  newSprayRound(warmup.current().roundId, 'Warm-up · Ready check (one more)', sprayStrength);
+  dispatch({ type: 'retryReady' });
+}
+
+async function startSprayPractice(roundId) {
+  if (!(await lock())) return;
+  warmup = null;
+  newSprayRound(roundId, `Practice · ${getRound(roundId).name}`);
+  dispatch({ type: 'startSpray' });
+}
+
+function finishSprayRound(result) {
+  if (!warmup) {
+    last = { result, title: spray.title, best: recordPracticeBest(storage, spray.roundId, settings.recoil, result.score) };
+    return;
+  }
+  last = { result, title: spray.title };
+  breakLeft = BREAK_SECONDS;
+  let today = null;
+  if (retrying) {
+    retrying = false;
+    today = warmup.finishRetry(result);
+  } else {
+    warmup.finish(result);
+    sprayScores.push(result.score);
+    if (warmup.isFinished()) {
+      recordWarmup(storage, { date: new Date().toISOString().slice(0, 10), strength: sprayStrength, rounds: [...sprayScores] });
+      today = warmup.readyScore();
+    }
+  }
+  if (today != null) sprayVerdict = { ...verdict(today, sprayBefore, sprayStrength), today };
 }
 
 function finishDrill() {
+  releaseTrigger();
   const result = drill.result();
+  if (spray) {
+    finishSprayRound(result);
+    dispatch({ type: 'drillDone' });
+    if (!warmup) exitLock();
+    return;
+  }
   const record = recordStageRun(storage, stage.n, result.score, stage.goals);
   progress = loadProgress(storage);
   last = { stage, result, record };
-  if (warmup) {
-    warmup.finish(result, record);
-    breakLeft = BREAK_SECONDS;
-  }
   // Leave the drill screen before releasing the mouse, so the release isn't read as a pause.
   dispatch({ type: 'drillDone' });
-  if (!warmup) exitLock();
+  exitLock();
 }
 
 function nextAfterBreak() {
-  const next = warmup.current();
-  if (next) newDrill(next);
+  const step = warmup.current();
+  if (step) newSprayRound(step.roundId, warmupTitle(step), sprayStrength);
   else exitLock();
-  dispatch({ type: 'breakDone', nextStage: next });
+  dispatch({ type: 'breakDone', nextStage: !!step });
 }
 
 function dispatch(event) {
   const prev = state;
   state = reduce(state, event);
   if (state === prev) return;
+  if (state.screen === 'paused') releaseTrigger();
   if (state.screen === 'countdown' && prev.screen === 'paused') startCountdown();
   render();
 }
@@ -210,6 +305,7 @@ function homeData() {
     needsRecal: lockRaw != null && activeSensitivity(settings, lockRaw).needsRecalibration,
     glow: glowOn(),
     volume: settings.volume,
+    recoil: settings.recoil,
     muted: settings.muted,
     trackTick: settings.trackTick,
   };
@@ -233,8 +329,9 @@ function renderHomeScreen() {
   if (homeView === 'practice') {
     ui.renderPracticePicker(root, DRILL_ORDER.map((d) => ({ drillId: d, name: drillName(d), stage: practiceStage(d, progress) })), {
       pick: (n) => { homeView = 'home'; startStage(n); },
+      pickSpray: (id) => { homeView = 'home'; startSprayPractice(id); },
       back: () => { homeView = 'home'; render(); },
-    });
+    }, ROUNDS.map((r) => ({ roundId: r.id, name: r.name })));
     return;
   }
   ui.renderHome(root, homeData(), {
@@ -247,6 +344,7 @@ function renderHomeScreen() {
     volume: (v) => { setSetting({ volume: v }); audio.setVolume(v); audio.play('hit'); },
     mute: (b) => { setSetting({ muted: b }); audio.setMuted(b); render(); },
     tick: (b) => setSetting({ trackTick: b }),
+    recoil: (v) => setSetting({ recoil: v }),
     fullscreen: toggleFullscreen,
     skipOffer: () => { markOffered(); render(); },
   });
@@ -259,14 +357,19 @@ function render() {
   hud = null;
 
   if (s === 'home') {
-    drill = null; stage = null; cal = null; view = { yaw: 0, pitch: 0 };
+    drill = null; stage = null; spray = null; cal = null; view = { yaw: 0, pitch: 0 };
     renderHomeScreen();
   } else if (s === 'countdown' || s === 'drill') {
-    hud = ui.renderHud(root, { title: stageTitle(stage), goals: stage.goals });
+    hud = ui.renderHud(root, { title: runTitle(), goals: spray ? null : stage.goals });
   } else if (s === 'paused') {
-    ui.renderPaused(root, { title: stageTitle(stage) }, {
+    ui.renderPaused(root, { title: runTitle() }, {
       resume: async () => { if (await lock()) dispatch({ type: 'resume' }); },
-      restart: async () => { if (await lock()) { newDrill(stage.n); dispatch({ type: 'restart' }); } },
+      restart: async () => {
+        if (!(await lock())) return;
+        if (spray) newSprayRound(spray.roundId, spray.title, warmup ? sprayStrength : settings.recoil);
+        else newDrill(stage.n);
+        dispatch({ type: 'restart' });
+      },
       quit: () => { warmup = null; dispatch({ type: 'quit' }); },
     });
   } else if (s === 'results') {
@@ -292,26 +395,24 @@ function render() {
       star: () => audio.play('star'),
       done: () => { if (rankUp) audio.play('rankup'); },
     });
+  } else if (s === 'sprayResults') {
+    const { result, title, best } = last;
+    ui.renderSprayResults(root, {
+      title, display: result.display, detail: result.detail, bestDisplay: `${best.best}%`, isNewBest: best.isNewBest,
+    }, {
+      again: () => startSprayPractice(spray.roundId),
+      home: () => dispatch({ type: 'home' }),
+    });
   } else if (s === 'warmupBreak') {
     const next = warmup.current();
-    const { stage: st, result, record } = last;
     breakView = ui.renderBreak(root, {
-      title: stageTitle(st),
-      display: result.display,
-      detail: result.detail,
-      stars: record.runStars,
-      isNewBest: record.isNewBest,
-      unlocked: record.newlyUnlocked,
-      hint: hintFor(st.drillId, result.stats),
-      nextName: next ? stageTitle(getStage(next)) : null,
+      title: last.title, display: last.result.display, detail: last.result.detail, stars: null,
+      isNewBest: false, unlocked: null, hint: '', nextName: next ? next.label : null,
     });
   } else if (s === 'warmupSummary') {
-    ui.renderSummary(root, {
-      rows: warmup.summary().map((r) => ({
-        stage: r.stage, name: drillName(r.drillId), display: r.display, stars: r.stars, bestDisplay: fmt(r.drillId, r.bestScore),
-      })),
-    }, {
+    ui.renderSpraySummary(root, { rows: warmup.rows(), verdict: sprayVerdict }, {
       again: () => startWarmup(),
+      retry: () => retryReady(),
       home: () => { warmup = null; dispatch({ type: 'home' }); },
     });
   } else if (s === 'calibration') {
@@ -372,7 +473,7 @@ function renderCalibration() {
 // ---------- frame loop ----------
 
 function trackTick(dt) {
-  if (!settings.trackTick || drill.id === 'flick' || !drill.onTarget) { tickAcc = 0; return; }
+  if (!settings.trackTick || drill.id === 'flick' || isSpray() || !drill.onTarget) { tickAcc = 0; return; }
   tickAcc -= dt;
   if (tickAcc <= 0) { audio.play('tick'); tickAcc += TICK_INTERVAL; }
 }
@@ -392,7 +493,8 @@ function drawTargets(dt) {
 function onTargetIndex(targets) {
   if (targets.length === 1) return 0;
   // Nearest target to the aim ray: the one the drill counted as on target.
-  const dir = aimDirection(view.yaw, view.pitch);
+  const v = effectiveView();
+  const dir = aimDirection(v.yaw, v.pitch);
   let best = -1, bestAng = Infinity;
   targets.forEach((t, i) => {
     const c = t.kind === 'ball' ? t.position.clone() : t.position.clone().setY(t.position.y + t.height / 2);
@@ -432,10 +534,12 @@ createLoop((dt) => {
   if (drill && hud) {
     const r = drill.result();
     hud.update(DURATION - drill.elapsed, drill.elapsed / DURATION, drill.hud(), r.score, extraText());
+    if (isSpray()) { const a = drill.ammo(); hud.setAmmo(a.left, a.reloading); }
   }
   if (cal?.view && state.screen === 'calibration') cal.view.setDegrees(countsToDegrees(cal.counts, cal.sens));
 
-  scene.setView(view.yaw, view.pitch);
+  const ev = effectiveView();
+  scene.setView(ev.yaw, ev.pitch);
   drawTargets(dt);
   scene.update(dt);
   scene.render();
@@ -454,6 +558,7 @@ if (import.meta.env.DEV) {
     get screen() { return state.screen; },
     get glowAutoOff() { return glowAutoOff; },
     setView(yaw, pitch) { view = { yaw, pitch }; },
+    trigger(b) { drill?.setTrigger?.(b); },
     tripGuard() { for (let i = 0; i < 200; i++) if (guard.record(1000, refreshMs)) { glowAutoOff = true; scene.setGlow(false); ui.showToast(ui.GLOW_NOTE, 7000); } },
   };
 }
