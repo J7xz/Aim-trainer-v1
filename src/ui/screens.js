@@ -25,6 +25,15 @@ const starText = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
 const stars = (n, label = `${n} of 3 stars`) => h('span', { class: 'stars', 'aria-label': label }, starText(n));
 const setText = (el, t) => { if (el.textContent !== t) el.textContent = t; };
 
+/** Summary copy for a ready-check verdict: { kind, today, usual, count }. */
+export function verdictText(v) {
+  if (v.kind === 'baseline') return { headline: `Building your baseline (${v.count}/3)`, line: `Today ${v.today}%` };
+  const line = `Today ${v.today}% · usual ${v.usual}%`;
+  return { headline: v.kind === 'ready' ? 'Ready' : 'Not quite — one more?', line };
+}
+
+const RECOIL_OPTIONS = [['light', 'Light'], ['medium', 'Medium'], ['heavy', 'Heavy']];
+
 /** Where the 1★/2★/3★ markers sit on the score bar (0..1): g3 lands at 90%. */
 export function starMarkerPositions(goals) {
   const g3 = goals[2];
@@ -41,8 +50,11 @@ function settingsRow(data, on) {
   const mute = h('button', {
     class: 'icon', 'aria-pressed': String(data.muted), 'aria-label': data.muted ? 'Unmute' : 'Mute', onclick: () => on.mute(!data.muted),
   }, data.muted ? '🔇' : '🔊');
+  const recoil = h('select', { 'aria-label': 'Recoil strength', onchange: (e) => on.recoil(e.target.value) },
+    RECOIL_OPTIONS.map(([v, label]) => h('option', { value: v, selected: v === data.recoil }, label)));
   return h('div', { class: 'settings' },
     h('label', { class: 'check' }, glow, 'Glow'),
+    h('label', { class: 'check' }, 'Recoil ', recoil),
     h('span', { class: 'volume' }, mute, volume),
     h('label', { class: 'check' }, tick, 'On-target tick'),
     h('button', { class: 'link', onclick: on.calibrate }, '⚙ Sensitivity'),
@@ -72,7 +84,7 @@ export function renderHome(root, data, on) {
       h('span', {}, `▶ Continue: Stage ${data.continueStage}`),
       h('small', {}, SHORT[data.stages[data.continueStage - 1].drillId])),
     h('div', { class: 'row two' },
-      h('button', { onclick: on.warmup }, 'Warm-up ', h('small', { class: 'muted' }, '4 stages, ~4 min')),
+      h('button', { onclick: on.warmup }, 'Warm-up ', h('small', { class: 'muted' }, 'spray, 6 rounds, ~6 min')),
       h('button', { onclick: on.practice }, 'Free practice')),
     h('div', { class: 'grid', role: 'group', 'aria-label': 'Stages' }, tiles),
     settingsRow(data, on),
@@ -93,34 +105,47 @@ export function renderHome(root, data, on) {
   mount(root, ...nodes);
 }
 
-/** @param rows [{drillId, name, stage}] */
-export function renderPracticePicker(root, rows, on) {
+/**
+ * @param rows [{drillId, name, stage}] the four drills at your highest unlocked stage
+ * @param sprayRows [{roundId, name}] the spray round types; on.pickSpray(roundId)
+ */
+export function renderPracticePicker(root, rows, on, sprayRows = []) {
   mount(root, h('div', { class: 'panel' },
     h('h2', {}, 'Free practice'),
     h('p', { class: 'muted' }, 'Each drill at your highest unlocked stage.'),
     rows.map((r) => h('button', { class: 'drill-row', onclick: () => on.pick(r.stage) },
       h('span', {}, r.name), h('span', { class: 'muted' }, `Stage ${r.stage}`))),
+    sprayRows.length > 0 && h('h3', { class: 'picker-head' }, 'Spray'),
+    sprayRows.map((r) => h('button', { class: 'drill-row', onclick: () => on.pickSpray(r.roundId) },
+      h('span', {}, r.name), h('span', { class: 'muted' }, 'SMG'))),
     h('button', { onclick: on.back }, 'Back')));
 }
 
-/** HUD during countdown and drill. Returns updaters so the DOM is not rebuilt every frame. */
+/**
+ * HUD during countdown and drill. Returns updaters so the DOM is not rebuilt every frame.
+ * `goals: null` (spray rounds) leaves out the score bar and star markers.
+ */
 export function renderHud(root, { title, goals }) {
   const time = h('span', { class: 'time' }, '0:45');
   const timeFill = h('div', { class: 'time-fill' });
   const scoreFill = h('div', { class: 'score-fill' });
-  const markers = starMarkerPositions(goals).map((f, i) =>
-    h('span', { class: 'marker', style: `left:${(f * 100).toFixed(1)}%`, title: `${i + 1} ★: ${goals[i]}` }, '★'));
+  const markers = goals ? starMarkerPositions(goals).map((f, i) =>
+    h('span', { class: 'marker', style: `left:${(f * 100).toFixed(1)}%`, title: `${i + 1} ★: ${goals[i]}` }, '★')) : [];
+  const ammoText = h('span', {}, '');
+  const reloadFill = h('div', { class: 'reload-fill' });
+  const ammo = h('div', { class: 'ammo', hidden: true }, ammoText, h('div', { class: 'reload-bar' }, reloadFill));
   const score = h('div', { class: 'hud-score' }, '');
   const extra = h('div', { class: 'hud-extra' }, '');
   const count = h('div', { class: 'countdown' }, '');
   const hud = h('div', { class: 'hud' },
     h('div', { class: 'hud-top' }, h('span', {}, title), time),
     h('div', { class: 'time-bar' }, timeFill),
-    h('div', { class: 'score-bar' }, scoreFill, markers),
+    goals && h('div', { class: 'score-bar' }, scoreFill, markers),
     count,
+    ammo,
     h('div', { class: 'hud-bottom' }, score, extra));
   mount(root, hud);
-  const g3 = goals[2];
+  const g3 = goals ? goals[2] : 1;
   return {
     update(timeLeft, fraction, scoreText, scoreValue, extraText) {
       setText(time, fmtTime(timeLeft));
@@ -131,6 +156,13 @@ export function renderHud(root, { title, goals }) {
       setText(extra, extraText || '');
     },
     setCountdown(n) { setText(count, n ? String(n) : ''); },
+    /** Rounds left, or the reload bar while `reloading` (0..1) is above 0. */
+    setAmmo(left, reloading) {
+      ammo.hidden = false;
+      ammo.classList.toggle('reloading', reloading > 0);
+      setText(ammoText, reloading > 0 ? 'Reloading' : `${left} / 30`);
+      reloadFill.style.width = `${(Math.min(1, reloading) * 100).toFixed(1)}%`;
+    },
     shake() {
       hud.classList.remove('shake');
       void hud.offsetWidth; // restart the animation
@@ -192,7 +224,7 @@ export function renderBreak(root, d) {
   const n = h('span', {}, '3');
   mount(root, h('div', { class: 'panel' },
     h('p', { class: 'muted' }, d.title),
-    stars(d.stars),
+    d.stars != null && stars(d.stars),
     h('div', { class: 'big' }, d.display),
     d.detail && h('p', { class: 'muted' }, d.detail),
     d.isNewBest && h('p', { class: 'best new' }, 'New best!'),
@@ -213,6 +245,33 @@ export function renderSummary(root, d, on) {
         h('td', {}, r.display),
         h('td', {}, stars(r.stars)),
         h('td', {}, r.bestDisplay)))),
+    h('div', { class: 'row' },
+      h('button', { class: 'primary', onclick: on.again }, 'Again'),
+      h('button', { onclick: on.home }, 'Home'))));
+}
+
+/** @param d {rows:[{label, display, detail}], verdict:{kind, today, usual, count}} */
+export function renderSpraySummary(root, d, on) {
+  const v = verdictText(d.verdict);
+  mount(root, h('div', { class: 'panel' },
+    h('h2', {}, 'Warm-up done'),
+    h('div', { class: `verdict ${d.verdict.kind}` }, h('div', { class: 'verdict-head' }, v.headline), h('p', { class: 'muted' }, v.line)),
+    h('table', { class: 'summary' },
+      h('tr', {}, h('th', {}, 'Round'), h('th', {}, 'Damage'), h('th', {}, '')),
+      d.rows.map((r) => h('tr', {}, h('td', {}, r.label), h('td', {}, r.display), h('td', { class: 'muted' }, r.detail)))),
+    h('div', { class: 'row' },
+      d.verdict.kind === 'notQuite' && h('button', { class: 'primary', onclick: on.retry }, 'One more'),
+      h('button', { class: d.verdict.kind === 'notQuite' ? '' : 'primary', onclick: on.again }, 'Again'),
+      h('button', { onclick: on.home }, 'Home'))));
+}
+
+/** @param d {title, display, detail, bestDisplay, isNewBest} */
+export function renderSprayResults(root, d, on) {
+  mount(root, h('div', { class: 'panel results' },
+    h('p', { class: 'muted' }, d.title),
+    h('div', { class: 'big' }, d.display),
+    h('p', { class: 'muted' }, d.detail),
+    h('p', { class: d.isNewBest ? 'best new' : 'best' }, d.isNewBest ? 'New best!' : `Best: ${d.bestDisplay}`),
     h('div', { class: 'row' },
       h('button', { class: 'primary', onclick: on.again }, 'Again'),
       h('button', { onclick: on.home }, 'Home'))));

@@ -70,6 +70,9 @@ export function createAudio(AudioCtor = globalThis.AudioContext ?? globalThis.we
     go: () => tone(900, 900, 0.22, { type: 'sine', level: 0.35 }),
     star: () => arpeggio([660, 880, 1320], 0.07, 0.12, 0.25),
     rankup: () => arpeggio([523, 659, 784, 1047, 1319], 0.11, 0.25, 0.25),
+    // Quiet and short: the SMG fires 14 of these a second.
+    shot: () => { burst(0.05, 0.16, 1700); tone(150, 60, 0.05, { type: 'sine', level: 0.16 }); },
+    reload: () => { tone(1400, 1400, 0.025, { type: 'square', level: 0.06 }); tone(900, 900, 0.03, { type: 'square', level: 0.06, delay: 0.14 }); },
   };
 
   return {

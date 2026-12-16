@@ -87,6 +87,10 @@ input[type=checkbox], input[type=range] { accent-color: var(--cyan); }
 .marker { position: absolute; top: -7px; transform: translateX(-50%); font-size: 14px; color: rgba(255, 255, 255, .5); }
 .hud-bottom { position: absolute; bottom: 18px; left: 16px; right: 16px; display: flex; justify-content: space-between; font-size: 20px; font-family: var(--head); }
 .hud-extra { color: var(--cyan); }
+.ammo { position: absolute; bottom: 52px; right: 16px; font-family: var(--head); font-size: 18px; text-align: right; }
+.reload-bar { width: 120px; height: 4px; margin-top: 4px; background: rgba(255, 255, 255, .15); border-radius: 2px; visibility: hidden; }
+.ammo.reloading .reload-bar { visibility: visible; }
+.reload-fill { height: 100%; width: 0; background: var(--gold); border-radius: 2px; }
 .countdown { position: absolute; top: 32%; left: 0; right: 0; text-align: center; font-size: 72px; font-weight: 700; font-family: var(--head); }
 
 /* ---------- results ---------- */
@@ -99,6 +103,14 @@ input[type=checkbox], input[type=range] { accent-color: var(--cyan); }
 .banner { background: rgba(0, 229, 255, .12); border: 1px solid rgba(0, 229, 255, .4); border-radius: 8px; padding: 8px 12px; font-weight: 600; }
 .banner.rank-up { background: rgba(233, 196, 106, .12); border-color: rgba(233, 196, 106, .5); color: var(--gold); }
 .hint { background: var(--raised); border-radius: 8px; padding: 10px 12px; }
+.picker-head { margin: 12px 0 0; font-size: 15px; color: var(--muted); font-weight: 500; }
+.verdict { border-radius: 8px; padding: 10px 14px; border: 1px solid var(--line); }
+.verdict-head { font-family: var(--head); font-size: 28px; font-weight: 700; }
+.verdict p { margin: 4px 0 0; }
+.verdict.ready { border-color: rgba(0, 229, 255, .5); background: rgba(0, 229, 255, .1); }
+.verdict.ready .verdict-head { color: var(--cyan); }
+.verdict.notQuite { border-color: rgba(233, 196, 106, .5); background: rgba(233, 196, 106, .1); }
+.verdict.notQuite .verdict-head { color: var(--gold); }
 table.summary { border-collapse: collapse; width: 100%; }
 .summary th, .summary td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--line); }
 .summary th { color: var(--muted); font-weight: 500; }

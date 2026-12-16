@@ -1,7 +1,7 @@
 import { test, expect } from 'vitest';
 import { createAudio } from '../src/game/audio.js';
 
-const NAMES = ['hit', 'kill', 'miss', 'tick', 'beep', 'go', 'star', 'rankup'];
+const NAMES = ['hit', 'kill', 'miss', 'tick', 'beep', 'go', 'star', 'rankup', 'shot', 'reload'];
 
 function fakeCtor() {
   const log = { oscillators: 0, gains: [], sources: 0, resumed: 0 };
@@ -77,4 +77,14 @@ test('resume asks the context to resume (needed after the first click)', () => {
   const { Ctx, log } = fakeCtor();
   createAudio(Ctx).resume();
   expect(log.resumed).toBe(1);
+});
+
+test('shot and reload make sound', () => {
+  for (const n of ['shot', 'reload']) {
+    const { Ctx, log } = fakeCtor();
+    const a = createAudio(Ctx);
+    const before = log.oscillators + log.sources;
+    a.play(n);
+    expect(log.oscillators + log.sources, n).toBeGreaterThan(before);
+  }
 });
